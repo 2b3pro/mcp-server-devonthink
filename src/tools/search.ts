@@ -65,7 +65,12 @@ const SearchSchema = z
 			.boolean()
 			.optional()
 			.describe("Exclude subgroups from the search (optional)"),
-		limit: z.number().optional().describe("Maximum number of results to return (optional)"),
+		limit: z.number().optional().describe("Maximum number of results to return (default: 50)"),
+		offset: z
+			.number()
+			.min(0)
+			.optional()
+			.describe("Number of results to skip for pagination (default: 0)"),
 	})
 	.strict()
 	.refine(
@@ -110,6 +115,9 @@ interface SearchResult {
 		size?: number;
 	}>;
 	totalCount?: number;
+	offset?: number;
+	limit?: number;
+	hasMore?: boolean;
 }
 
 const search = async (input: SearchInput): Promise<SearchResult> => {
@@ -124,6 +132,7 @@ const search = async (input: SearchInput): Promise<SearchResult> => {
 		comparison,
 		excludeSubgroups,
 		limit = 50,
+		offset = 0,
 	} = input;
 
 	// Validate inputs
@@ -180,6 +189,7 @@ const search = async (input: SearchInput): Promise<SearchResult> => {
         const pComparison = ${formatValueForJXA(comparison)};
         const pExcludeSubgroups = ${excludeSubgroups !== undefined ? excludeSubgroups : "null"};
         const pLimit = ${limit};
+        const pOffset = ${offset};
 
 
         let searchScope;
@@ -271,7 +281,14 @@ const search = async (input: SearchInput): Promise<SearchResult> => {
         }
         
         if (!searchResults || searchResults.length === 0) {
-          return JSON.stringify({ success: true, results: [], totalCount: 0 });
+          const emptyResult = {};
+          emptyResult["success"] = true;
+          emptyResult["results"] = [];
+          emptyResult["totalCount"] = 0;
+          emptyResult["offset"] = pOffset;
+          emptyResult["limit"] = pLimit;
+          emptyResult["hasMore"] = false;
+          return JSON.stringify(emptyResult);
         }
         
         let filteredResults = searchResults;
@@ -285,7 +302,7 @@ const search = async (input: SearchInput): Promise<SearchResult> => {
           });
         }
         
-        const limitedResults = filteredResults.slice(0, pLimit);
+        const limitedResults = filteredResults.slice(pOffset, pOffset + pLimit);
         
         const results = limitedResults.map((record, index) => {
           try {
@@ -314,7 +331,14 @@ const search = async (input: SearchInput): Promise<SearchResult> => {
           }
         });
         
-        return JSON.stringify({ success: true, results: results, totalCount: filteredResults.length });
+        const response = {};
+        response["success"] = true;
+        response["results"] = results;
+        response["totalCount"] = filteredResults.length;
+        response["offset"] = pOffset;
+        response["limit"] = pLimit;
+        response["hasMore"] = (pOffset + pLimit) < filteredResults.length;
+        return JSON.stringify(response);
       } catch (error) {
         return JSON.stringify({ success: false, error: error.toString() });
       }
@@ -326,7 +350,7 @@ const search = async (input: SearchInput): Promise<SearchResult> => {
 
 export const searchTool: Tool = {
 	name: "search",
-	description: `Search DEVONthink records. Examples: {"query": "invoice"} or {"query": "project review", "groupPath": "/Meetings", "databaseName": "MyDB"}. Note: groupPath requires databaseName and must be database-relative (e.g., "/Meetings" not "/MyDB/Meetings").`,
+	description: `Search DEVONthink records with pagination support. Examples: {"query": "invoice"} or {"query": "project review", "groupPath": "/Meetings", "databaseName": "MyDB", "limit": 20, "offset": 40}. Returns totalCount, hasMore for pagination. Note: groupPath requires databaseName and must be database-relative (e.g., "/Meetings" not "/MyDB/Meetings").`,
 	inputSchema: zodToJsonSchema(SearchSchema) as ToolInput,
 	run: search,
 };
