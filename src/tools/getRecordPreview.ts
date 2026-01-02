@@ -17,10 +17,7 @@ const GetRecordPreviewSchema = z
 			.number()
 			.default(3000)
 			.describe("Maximum characters to return (default: 3000, ~1-2 pages)"),
-		databaseName: z
-			.string()
-			.optional()
-			.describe("Database name (optional)"),
+		databaseName: z.string().optional().describe("Database name (optional)"),
 	})
 	.strict();
 

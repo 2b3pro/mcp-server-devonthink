@@ -9,9 +9,7 @@ type ToolInput = z.infer<typeof ToolInputSchema>;
 
 const IndexPathSchema = z
 	.object({
-		path: z
-			.string()
-			.describe("The POSIX path or file URL of the file or folder to index"),
+		path: z.string().describe("The POSIX path or file URL of the file or folder to index"),
 		parentGroupUuid: z
 			.string()
 			.optional()

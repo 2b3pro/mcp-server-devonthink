@@ -78,7 +78,9 @@ const SearchSchema = z
 		sortOrder: z
 			.enum(["asc", "desc"])
 			.optional()
-			.describe("Sort order: 'asc' for ascending, 'desc' for descending (optional, default: desc)"),
+			.describe(
+				"Sort order: 'asc' for ascending, 'desc' for descending (optional, default: desc)",
+			),
 	})
 	.strict()
 	.refine(

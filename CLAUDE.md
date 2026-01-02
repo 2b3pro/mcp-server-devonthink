@@ -65,6 +65,8 @@ npm run build         # Verify the build works
   - **`duplicateRecord.ts`**: Duplicates records to any database (creates independent copies)
   - **`convertRecord.ts`**: Converts records to different formats
   - **`updateRecordContent.ts`**: Updates the content of existing records while preserving UUID
+  - **`ocr.ts`**: Imports PDF documents or images with OCR (Optical Character Recognition)
+  - **`convertImage.ts`**: Converts existing image records to searchable text with OCR
   - **`ai/`**: AI-powered tools leveraging DEVONthink's native AI capabilities
     - **`askAiAboutDocuments.ts`**: Ask AI questions about specific documents for analysis
     - **`checkAIHealth.ts`**: Check AI service availability and configuration
@@ -109,6 +111,8 @@ The MCP server currently provides the following tools:
 25. **`check_ai_health`** - Check if DEVONthink's AI services are available and working properly
 26. **`create_summary_document`** - Create AI-generated summaries from multiple documents
 27. **`get_ai_tool_documentation`** - Get detailed documentation for AI tools including examples and use cases
+28. **`ocr`** - Import a PDF document or image with OCR (Optical Character Recognition) to create searchable text
+29. **`convert_image`** - Convert an existing DEVONthink image record to searchable text with OCR
 
 ## Adding New Tools
 

@@ -40,6 +40,8 @@ import { createSummaryDocumentTool } from "./tools/ai/createSummaryDocument.js";
 import { getToolDocumentationTool } from "./tools/ai/getToolDocumentation.js";
 import { revealRecordTool } from "./tools/revealRecord.js";
 import { indexPathTool } from "./tools/indexPath.js";
+import { ocrTool } from "./tools/ocr.js";
+import { convertImageTool } from "./tools/convertImage.js";
 
 export const createServer = async () => {
 	const server = new Server(
@@ -88,6 +90,8 @@ export const createServer = async () => {
 		getToolDocumentationTool,
 		revealRecordTool,
 		indexPathTool,
+		ocrTool,
+		convertImageTool,
 	];
 
 	server.setRequestHandler(ListToolsRequestSchema, async () => {
