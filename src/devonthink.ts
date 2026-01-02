@@ -23,8 +23,7 @@ import { listGroupContentTool } from "./tools/listGroupContent.js";
 import { getRecordContentTool } from "./tools/getRecordContent.js";
 import { getRecordPreviewTool } from "./tools/getRecordPreview.js";
 import { renameRecordTool } from "./tools/renameRecord.js";
-import { addTagsTool } from "./tools/addTags.js";
-import { removeTagsTool } from "./tools/removeTags.js";
+import { modifyTagsTool } from "./tools/modifyTags.js";
 import { classifyTool } from "./tools/classify.js";
 import { compareTool } from "./tools/compare.js";
 import { currentDatabaseTool } from "./tools/getCurrentDatabase.js";
@@ -43,6 +42,7 @@ import { indexPathTool } from "./tools/indexPath.js";
 import { importPathTool } from "./tools/importPath.js";
 import { ocrTool } from "./tools/ocr.js";
 import { convertImageTool } from "./tools/convertImage.js";
+import { getPdfPagesTool } from "./tools/getPdfPages.js";
 
 export const createServer = async () => {
 	const server = new Server(
@@ -76,8 +76,7 @@ export const createServer = async () => {
 		getRecordContentTool,
 		getRecordPreviewTool,
 		renameRecordTool,
-		addTagsTool,
-		removeTagsTool,
+		modifyTagsTool,
 		classifyTool,
 		compareTool,
 		replicateRecordTool,
@@ -94,6 +93,7 @@ export const createServer = async () => {
 		importPathTool,
 		ocrTool,
 		convertImageTool,
+		getPdfPagesTool,
 	];
 
 	server.setRequestHandler(ListToolsRequestSchema, async () => {

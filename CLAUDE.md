@@ -69,6 +69,7 @@ npm run build         # Verify the build works
   - **`convertImage.ts`**: Converts existing image records to searchable text with OCR
   - **`indexPath.ts`**: Indexes files or folders from filesystem paths (creates references, not copies)
   - **`importPath.ts`**: Imports files or folders from filesystem paths (copies into database)
+  - **`getPdfPages.ts`**: Extracts specific pages from PDFs as base64 images for multimodal model analysis
   - **`ai/`**: AI-powered tools leveraging DEVONthink's native AI capabilities
     - **`askAiAboutDocuments.ts`**: Ask AI questions about specific documents for analysis
     - **`checkAIHealth.ts`**: Check AI service availability and configuration
@@ -117,6 +118,7 @@ The MCP server currently provides the following tools:
 29. **`convert_image`** - Convert an existing DEVONthink image record to searchable text with OCR
 30. **`index_path`** - Index a file or folder from the filesystem (creates a reference, not a copy)
 31. **`import_path`** - Import a file or folder from the filesystem (copies into the database)
+32. **`get_pdf_pages`** - Extract specific pages from a PDF as base64-encoded images for multimodal model analysis
 
 ## Adding New Tools
 
