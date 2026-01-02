@@ -11,9 +11,17 @@ const CreateRecordSchema = z
 		name: z.string().describe("Name of the new record"),
 		type: z
 			.string()
-			.describe("Record type (e.g., 'markdown', 'formatted note', 'bookmark', 'group')"),
+			.describe(
+				"Record type (e.g., 'markdown', 'formatted note', 'bookmark', 'group', 'smart group')",
+			),
 		content: z.string().optional().describe("Content for text-based records (optional)"),
 		url: z.string().optional().describe("URL for bookmark records (optional)"),
+		searchPredicates: z
+			.string()
+			.optional()
+			.describe(
+				"Search predicates for smart groups (e.g., 'kind:pdf', 'name:report', 'tag:important'). Required for smart group type.",
+			),
 		parentGroupUuid: z
 			.string()
 			.optional()
@@ -36,7 +44,7 @@ const createRecord = async (
 	uuid?: string;
 	error?: string;
 }> => {
-	const { name, type, content, url, parentGroupUuid, databaseName } = input;
+	const { name, type, content, url, searchPredicates, parentGroupUuid, databaseName } = input;
 
 	const script = `
     (() => {
@@ -80,8 +88,11 @@ const createRecord = async (
         
         // Create the record
         const newRecord = theApp.createRecordWith(recordProps, { in: destinationGroup });
-        
+
         if (newRecord) {
+          // Set search predicates for smart groups AFTER creation
+          ${searchPredicates ? `newRecord.searchPredicates = "${searchPredicates.replace(/"/g, '\\"')}";` : ""}
+
           return JSON.stringify({
             success: true,
             recordId: newRecord.id(),
@@ -115,7 +126,7 @@ const createRecord = async (
 export const createRecordTool: Tool = {
 	name: "create_record",
 	description:
-		'Create a new record in DEVONthink.\n\nExample:\n{\n  "name": "New Note",\n  "type": "markdown",\n  "content": "# Hello World"\n}',
+		'Create a new record in DEVONthink.\n\nExample:\n{\n  "name": "New Note",\n  "type": "markdown",\n  "content": "# Hello World"\n}\n\nExample (smart group):\n{\n  "name": "All PDFs",\n  "type": "smart group",\n  "searchPredicates": "kind:pdf"\n}',
 	inputSchema: zodToJsonSchema(CreateRecordSchema) as ToolInput,
 	run: createRecord,
 };

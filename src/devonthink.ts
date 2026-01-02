@@ -37,6 +37,8 @@ import { askAiAboutDocumentsTool } from "./tools/ai/askAiAboutDocuments.js";
 import { checkAIHealthTool } from "./tools/ai/checkAIHealth.js";
 import { createSummaryDocumentTool } from "./tools/ai/createSummaryDocument.js";
 import { getToolDocumentationTool } from "./tools/ai/getToolDocumentation.js";
+import { revealRecordTool } from "./tools/revealRecord.js";
+import { indexPathTool } from "./tools/indexPath.js";
 
 export const createServer = async () => {
 	const server = new Server(
@@ -82,6 +84,8 @@ export const createServer = async () => {
 		checkAIHealthTool,
 		createSummaryDocumentTool,
 		getToolDocumentationTool,
+		revealRecordTool,
+		indexPathTool,
 	];
 
 	server.setRequestHandler(ListToolsRequestSchema, async () => {

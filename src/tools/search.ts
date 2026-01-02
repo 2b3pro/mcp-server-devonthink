@@ -71,6 +71,14 @@ const SearchSchema = z
 			.min(0)
 			.optional()
 			.describe("Number of results to skip for pagination (default: 0)"),
+		sortBy: z
+			.enum(["name", "creationDate", "modificationDate", "size", "score"])
+			.optional()
+			.describe("Sort results by field (optional, default: relevance/score)"),
+		sortOrder: z
+			.enum(["asc", "desc"])
+			.optional()
+			.describe("Sort order: 'asc' for ascending, 'desc' for descending (optional, default: desc)"),
 	})
 	.strict()
 	.refine(
@@ -133,6 +141,8 @@ const search = async (input: SearchInput): Promise<SearchResult> => {
 		excludeSubgroups,
 		limit = 50,
 		offset = 0,
+		sortBy,
+		sortOrder = "desc",
 	} = input;
 
 	// Validate inputs
@@ -190,6 +200,8 @@ const search = async (input: SearchInput): Promise<SearchResult> => {
         const pExcludeSubgroups = ${excludeSubgroups !== undefined ? excludeSubgroups : "null"};
         const pLimit = ${limit};
         const pOffset = ${offset};
+        const pSortBy = ${sortBy ? `"${sortBy}"` : "null"};
+        const pSortOrder = "${sortOrder}";
 
 
         let searchScope;
@@ -301,7 +313,61 @@ const search = async (input: SearchInput): Promise<SearchResult> => {
             }
           });
         }
-        
+
+        // Sort results if sortBy is specified
+        if (pSortBy) {
+          filteredResults.sort((a, b) => {
+            try {
+              let valA, valB;
+
+              switch (pSortBy) {
+                case "name":
+                  valA = a.name() || "";
+                  valB = b.name() || "";
+                  break;
+                case "creationDate":
+                  valA = a.creationDate() ? a.creationDate().getTime() : 0;
+                  valB = b.creationDate() ? b.creationDate().getTime() : 0;
+                  break;
+                case "modificationDate":
+                  valA = a.modificationDate() ? a.modificationDate().getTime() : 0;
+                  valB = b.modificationDate() ? b.modificationDate().getTime() : 0;
+                  break;
+                case "size":
+                  valA = a.size() || 0;
+                  valB = b.size() || 0;
+                  break;
+                case "score":
+                  try {
+                    valA = a.score ? a.score() : 0;
+                    valB = b.score ? b.score() : 0;
+                  } catch (e) {
+                    valA = 0;
+                    valB = 0;
+                  }
+                  break;
+                default:
+                  return 0;
+              }
+
+              // Handle string comparison
+              if (typeof valA === "string" && typeof valB === "string") {
+                const cmp = valA.localeCompare(valB);
+                return pSortOrder === "asc" ? cmp : -cmp;
+              }
+
+              // Handle numeric comparison
+              if (pSortOrder === "asc") {
+                return valA - valB;
+              } else {
+                return valB - valA;
+              }
+            } catch (e) {
+              return 0;
+            }
+          });
+        }
+
         const limitedResults = filteredResults.slice(pOffset, pOffset + pLimit);
         
         const results = limitedResults.map((record, index) => {

@@ -16,6 +16,12 @@ const ListGroupContentSchema = z
 			.string()
 			.optional()
 			.describe("Database to get the record properties from (optional)"),
+		limit: z.number().optional().describe("Maximum number of results to return (default: 50)"),
+		offset: z
+			.number()
+			.min(0)
+			.optional()
+			.describe("Number of results to skip for pagination (default: 0)"),
 	})
 	.strict();
 
@@ -31,10 +37,14 @@ interface ListGroupContentResult {
 	success: boolean;
 	error?: string;
 	records?: RecordInfo[];
+	totalCount?: number;
+	offset?: number;
+	limit?: number;
+	hasMore?: boolean;
 }
 
 const listGroupContent = async (input: ListGroupContentInput): Promise<ListGroupContentResult> => {
-	const { uuid, databaseName } = input;
+	const { uuid, databaseName, limit = 50, offset = 0 } = input;
 
 	const getDatabaseJxa = `
     let targetDatabase;
@@ -79,16 +89,25 @@ const listGroupContent = async (input: ListGroupContentInput): Promise<ListGroup
         }
         
         const children = group.children();
-        const records = children.map(record => ({
+        const totalCount = children.length;
+        const pLimit = ${limit};
+        const pOffset = ${offset};
+
+        const paginatedChildren = children.slice(pOffset, pOffset + pLimit);
+        const records = paginatedChildren.map(record => ({
           uuid: record.uuid(),
           name: record.name(),
           recordType: record.recordType()
         }));
-        
-        return JSON.stringify({
-          success: true,
-          records: records
-        });
+
+        const response = {};
+        response["success"] = true;
+        response["records"] = records;
+        response["totalCount"] = totalCount;
+        response["offset"] = pOffset;
+        response["limit"] = pLimit;
+        response["hasMore"] = (pOffset + pLimit) < totalCount;
+        return JSON.stringify(response);
       } catch (error) {
         return JSON.stringify({
           success: false,
@@ -104,7 +123,7 @@ const listGroupContent = async (input: ListGroupContentInput): Promise<ListGroup
 export const listGroupContentTool: Tool = {
 	name: "list_group_content",
 	description:
-		'Lists the content of a specific group in DEVONthink.\n\nExample:\n{\n  "uuid": "1234-5678-90AB-CDEF"\n}',
+		'Lists the content of a specific group in DEVONthink with pagination support.\n\nExample:\n{\n  "uuid": "1234-5678-90AB-CDEF"\n}\n\nExample with pagination:\n{\n  "uuid": "1234-5678-90AB-CDEF",\n  "limit": 20,\n  "offset": 40\n}\n\nReturns totalCount, hasMore for pagination.',
 	inputSchema: zodToJsonSchema(ListGroupContentSchema) as ToolInput,
 	run: listGroupContent,
 };
