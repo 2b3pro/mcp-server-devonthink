@@ -67,6 +67,8 @@ npm run build         # Verify the build works
   - **`updateRecordContent.ts`**: Updates the content of existing records while preserving UUID
   - **`ocr.ts`**: Imports PDF documents or images with OCR (Optical Character Recognition)
   - **`convertImage.ts`**: Converts existing image records to searchable text with OCR
+  - **`indexPath.ts`**: Indexes files or folders from filesystem paths (creates references, not copies)
+  - **`importPath.ts`**: Imports files or folders from filesystem paths (copies into database)
   - **`ai/`**: AI-powered tools leveraging DEVONthink's native AI capabilities
     - **`askAiAboutDocuments.ts`**: Ask AI questions about specific documents for analysis
     - **`checkAIHealth.ts`**: Check AI service availability and configuration
@@ -113,6 +115,8 @@ The MCP server currently provides the following tools:
 27. **`get_ai_tool_documentation`** - Get detailed documentation for AI tools including examples and use cases
 28. **`ocr`** - Import a PDF document or image with OCR (Optical Character Recognition) to create searchable text
 29. **`convert_image`** - Convert an existing DEVONthink image record to searchable text with OCR
+30. **`index_path`** - Index a file or folder from the filesystem (creates a reference, not a copy)
+31. **`import_path`** - Import a file or folder from the filesystem (copies into the database)
 
 ## Adding New Tools
 

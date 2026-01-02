@@ -21,10 +21,10 @@ const OcrSchema = z
 				"UUID of the destination group (optional, uses incoming group or group selector if not specified)",
 			),
 		fileType: z
-			.enum(["PDF document", "PDF document (searchable)", "rich text", "formatted note"])
+			.enum(["PDF document", "RTF", "webarchive", "Word document"])
 			.optional()
 			.describe(
-				"Output file type after OCR conversion (optional, uses DEVONthink settings default if not specified)",
+				"Output file type after OCR conversion (optional, uses DEVONthink settings default which produces searchable PDF)",
 			),
 		databaseName: z
 			.string()
@@ -69,6 +69,7 @@ const ocr = async (input: OcrInput): Promise<OcrResult> => {
 
       try {
         // Build options object using bracket notation for JXA compatibility
+        // file is a named parameter inside options per DEVONthink API
         const options = {};
         options["file"] = "${escapedFile}";
 

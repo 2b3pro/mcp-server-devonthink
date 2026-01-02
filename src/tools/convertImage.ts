@@ -17,10 +17,10 @@ const ConvertImageSchema = z
 				"UUID of the destination group (optional, defaults to the same group as the input record)",
 			),
 		fileType: z
-			.enum(["PDF document", "PDF document (searchable)", "rich text", "formatted note"])
+			.enum(["PDF document", "RTF", "webarchive", "Word document"])
 			.optional()
 			.describe(
-				"Output file type after OCR conversion (optional, uses DEVONthink settings default if not specified)",
+				"Output file type after OCR conversion (optional, uses DEVONthink settings default which produces searchable PDF)",
 			),
 		waitingForReply: z
 			.boolean()
@@ -69,6 +69,7 @@ const convertImage = async (input: ConvertImageInput): Promise<ConvertImageResul
         }
 
         // Build options object using bracket notation for JXA compatibility
+        // record is a named parameter inside options per DEVONthink API
         const options = {};
         options["record"] = sourceRecord;
 
