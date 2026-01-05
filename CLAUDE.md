@@ -1,727 +1,194 @@
-# Copilot Instructions
+# CLAUDE.md
 
-- This project uses [Vitest](https://vitest.dev/) for testing.
-- This project uses [Biome](https://biomejs.dev/) for code formatting and linting.
-- **CRITICAL**: All changes must pass `npm run format:check` before being considered complete.
-- All changes must pass `npm test` before being considered complete.
-- All changes must pass `npm run build` before being considered complete.
-- If formatting issues are found, run `npm run format` to auto-fix them.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## CI/CD Pipeline
+## Build Commands
 
-This project uses GitHub Actions for continuous integration. The CI pipeline runs on every push and pull request to the `main` branch.
-
-### CI Pipeline Steps (in order)
-
-1. **Install dependencies**: `npm ci`
-2. **Check formatting**: `npm run format:check` ⚠️ **This will fail if code is not properly formatted**
-3. **Run tests**: `npm test`
-4. **Build**: `npm run build`
-
-### Common CI Failures
-
-**Formatting Errors**: The most common CI failure is code formatting issues. If your PR fails CI with formatting errors:
-1. Run `npm run format` locally to auto-fix all formatting issues
-2. Commit the formatting changes
-3. Push to trigger CI again
-
-**Why CI fails on formatting**: The project uses Biome for consistent code formatting. All code must be formatted according to the project's Biome configuration before it can be merged.
-
-### Pre-commit Checklist
-
-Before pushing any changes or creating a PR, always run:
 ```bash
-npm run format:check  # Check formatting (or npm run format to auto-fix)
-npm test              # Run all tests
-npm run build         # Verify the build works
+npm run build          # Compile TypeScript (also runs on npm install via prepare)
+npm run format:check   # Check Biome formatting (CI will fail if not formatted)
+npm run format         # Auto-fix formatting issues
+npm test               # Run Vitest tests
+npm run type-check     # TypeScript type checking without emit
+npm run watch          # Watch mode for TypeScript compilation
+npm start              # Run the compiled server
 ```
 
-## Project Structure
+**Pre-commit checklist:** `npm run format:check && npm test && npm run build`
 
-- **`src/index.ts`**: The main entry point for the CLI application. It sets up a `StdioServerTransport` for communication.
-- **`src/sse.ts`**: An alternative entry point that uses an `SSEServerTransport` with Express, allowing the server to communicate over HTTP.
-- **`src/devonthink.ts`**: The core server logic. It creates and configures the MCP server, defines request handlers for listing and calling tools, and manages the available tools.
-- **`src/tools/`**: Directory containing all tool implementations
-  - **`isRunning.ts`**: Defines the `is_running` tool, which checks if DEVONthink is active
-  - **`createRecord.ts`**: Creates new records in DEVONthink
-  - **`deleteRecord.ts`**: Deletes records from DEVONthink
-  - **`moveRecord.ts`**: Moves records between groups
-  - **`getRecordProperties.ts`**: Retrieves detailed properties and metadata for records
-  - **`getRecordByIdentifier.ts`**: Gets a record using either UUID or ID+Database combination
-  - **`search.ts`**: Performs text-based searches across databases
-  - **`lookupRecord.ts`**: Looks up records by specific attributes
-  - **`createFromUrl.ts`**: Creates records from web URLs in various formats
-  - **`getOpenDatabases.ts`**: Lists all currently open databases
-  - **`getCurrentDatabase.ts`**: Gets information about the currently active database
-  - **`getSelectedRecords.ts`**: Gets information about currently selected records
-  - **`listGroupContent.ts`**: Lists the content of a specific group
-  - **`getRecordContent.ts`**: Retrieves the content of a specific record
-  - **`renameRecord.ts`**: Renames a record
-  - **`addTags.ts`**: Adds tags to a record
-  - **`removeTags.ts`**: Removes tags from a record
-  - **`classify.ts`**: Gets AI-powered classification suggestions
-  - **`compare.ts`**: Finds similar records or compares specific records
-  - **`replicateRecord.ts`**: Replicates records within the same database (creates linked references)
-  - **`duplicateRecord.ts`**: Duplicates records to any database (creates independent copies)
-  - **`convertRecord.ts`**: Converts records to different formats
-  - **`updateRecordContent.ts`**: Updates the content of existing records while preserving UUID
-  - **`ai/`**: AI-powered tools leveraging DEVONthink's native AI capabilities
-    - **`askAiAboutDocuments.ts`**: Ask AI questions about specific documents for analysis
-    - **`checkAIHealth.ts`**: Check AI service availability and configuration
-    - **`createSummaryDocument.ts`**: Create AI-generated document summaries
-    - **`getToolDocumentation.ts`**: Get detailed documentation for AI tools
-    - **`constants.ts`**: Shared AI constants and type definitions
-  - **`base/`**: Base classes and utilities for tool development
-    - **`DevonThinkTool.ts`**: Base class providing standardized tool creation with helper functions
-- **`src/utils/`**: Utility functions
-  - **`escapeString.ts`**: Provides safe string escaping for JXA script interpolation
-  - **`jxaHelpers.ts`**: JXA helper functions including version detection
-- **`src/applescript/execute.ts`**: A utility module that provides the `executeJxa` function to run JXA scripts via the command line.
+## Architecture Overview
 
-## Available Tools
+This is an MCP (Model Context Protocol) server that exposes DEVONthink operations as tools. It uses JXA (JavaScript for Automation) to communicate with DEVONthink via macOS's osascript.
 
-The MCP server currently provides the following tools:
+```
+┌─────────────────────────────────────────────────────────────┐
+│  MCP Client (Claude, etc.)                                  │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│  src/devonthink.ts - MCP Server                             │
+│  - Creates Server instance from @modelcontextprotocol/sdk   │
+│  - Registers all tools from src/tools/                      │
+│  - Handles tool calls and returns JSON results              │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│  src/tools/*.ts - Individual tool implementations           │
+│  - Each tool defines a Zod schema for input validation      │
+│  - Builds JXA script using helpers                          │
+│  - Returns structured JSON result                           │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│  src/applescript/execute.ts - JXA Execution                 │
+│  - Runs JXA via: osascript -l JavaScript -e '...'           │
+│  - Parses JSON output, handles errors                       │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│  DEVONthink Application (via macOS Automation)              │
+└─────────────────────────────────────────────────────────────┘
+```
 
-1. **`is_running`** - Check if DEVONthink is running
-2. **`create_record`** - Create new records (notes, bookmarks, groups) with specified properties
-3. **`delete_record`** - Delete records by ID, name, or path
-4. **`move_record`** - Move records between groups
-5. **`get_record_properties`** - Get detailed metadata and properties for records
-6. **`get_record_by_identifier`** - Get a record using either UUID or ID+Database combination (recommended for specific record lookup)
-7. **`search`** - Perform text-based searches with various comparison options (now returns both ID and UUID)
-8. **`lookup_record`** - Look up records by filename, path, URL, tags, comment, or content hash (exact matches only, no wildcards)
-9. **`create_from_url`** - Create records from web URLs in multiple formats
-10. **`get_open_databases`** - Get a list of all currently open databases
-11. **`current_database`** - Get information about the currently active database
-12. **`selected_records`** - Get information about currently selected records in DEVONthink
-13. **`list_group_content`** - Lists the content of a specific group
-14. **`get_record_content`** - Gets the content of a specific record
-15. **`rename_record`** - Renames a specific record
-16. **`add_tags`** - Adds tags to a specific record
-17. **`remove_tags`** - Removes tags from a specific record
-18. **`classify`** - Get AI-powered suggestions for organizing records
-19. **`compare`** - Find similar records or compare two specific records
-20. **`replicate_record`** - Replicate records within the same database (creates linked references)
-21. **`duplicate_record`** - Duplicate records to any database (creates independent copies)
-22. **`convert_record`** - Convert records to different formats (plain text, rich text, markdown, HTML, PDF, etc.)
-23. **`update_record_content`** - Update the content of existing records while preserving UUID and metadata
-24. **`ask_ai_about_documents`** - Ask AI questions about specific documents for analysis, comparison, or extraction
-25. **`check_ai_health`** - Check if DEVONthink's AI services are available and working properly
-26. **`create_summary_document`** - Create AI-generated summaries from multiple documents
-27. **`get_ai_tool_documentation`** - Get detailed documentation for AI tools including examples and use cases
+**Entry Points:**
+- `src/index.ts` - StdioServerTransport (CLI usage)
+- `src/sse.ts` - SSEServerTransport with Express (HTTP usage)
 
 ## Adding New Tools
 
-To add a new tool to the MCP server, you have two approaches:
-
-1. **Traditional Approach**: Manual tool definition with full control
-2. **DevonThinkTool Base Class**: Simplified tool creation with built-in helpers (recommended for most cases)
-
-### Approach 1: Traditional Tool Definition
-
-Create a new TypeScript file in the `src/tools/` directory following the naming convention `toolName.ts`:
+Use the `createDevonThinkTool` factory from `src/tools/base/DevonThinkTool.ts`:
 
 ```typescript
 import { z } from "zod";
-import { zodToJsonSchema } from "zod-to-json-schema";
-import { Tool, ToolSchema } from "@modelcontextprotocol/sdk/types.js";
-import { executeJxa } from "../applescript/execute.js";
+import { createDevonThinkTool } from "./base/DevonThinkTool.js";
 
-const ToolInputSchema = ToolSchema.shape.inputSchema;
-type ToolInput = z.infer<typeof ToolInputSchema>;
-
-// Define the input schema using Zod
-const YourToolSchema = z
-  .object({
-    // Define your tool's input parameters here
-    parameter1: z.string().describe("Description of parameter1"),
-    parameter2: z
-      .number()
-      .optional()
-      .describe("Optional description of parameter2"),
-  })
-  .strict();
-
-type YourToolInput = z.infer<typeof YourToolSchema>;
-
-// Define the return type interface
-interface YourToolResult {
-  success: boolean;
-  error?: string;
-  // Add other return properties as needed
-}
-
-const yourTool = async (input: YourToolInput): Promise<YourToolResult> => {
-  const { parameter1, parameter2 } = input;
-
-  const script = `
-    (() => {
-      const theApp = Application("DEVONthink");
-      theApp.includeStandardAdditions = true;
-      
-      try {
-        // Your DEVONthink JXA code here
-        // Use the parameters: ${parameter1}, ${parameter2 || "default"}
-        
-        return JSON.stringify({
-          success: true,
-          // Add your return data here
-        });
-      } catch (error) {
-        return JSON.stringify({
-          success: false,
-          error: error.toString()
-        });
-      }
-    })();
-  `;
-
-  return await executeJxa<YourToolResult>(script);
-};
-
-export const yourToolTool: Tool = {
-  name: "your_tool_name",
-  description: "Description of what your tool does",
-  inputSchema: zodToJsonSchema(YourToolSchema) as ToolInput,
-  run: yourTool,
-};
-```
-
-### Approach 2: DevonThinkTool Base Class (Recommended)
-
-The `DevonThinkTool` base class provides a simplified, standardized approach with built-in helpers. This is the recommended approach for most tools as it reduces boilerplate and provides useful utilities.
-
-Create a new TypeScript file in the `src/tools/` directory:
-
-```typescript
-import { z } from "zod";
-import { createDevonThinkTool } from "../base/DevonThinkTool.js";
-
-// Define your input schema
-const YourToolSchema = z.object({
-  parameter1: z.string().describe("Description of parameter1"),
-  parameter2: z.number().optional().describe("Optional parameter2"),
+const MyToolSchema = z.object({
+  param: z.string().describe("Description"),
 }).strict();
 
-// Create the tool using the factory function
-export const yourToolTool = createDevonThinkTool({
-  name: "your_tool_name",
-  description: "Description of what your tool does",
-
-  inputSchema: YourToolSchema,
-
+export const myToolTool = createDevonThinkTool({
+  name: "my_tool",
+  description: "What it does",
+  inputSchema: MyToolSchema,
   buildScript: (input, helpers) => {
-    const { parameter1, parameter2 } = input;
-
-    // Use helper functions for safe script building
     return helpers.wrapInTryCatch(`
       const theApp = Application("DEVONthink");
       theApp.includeStandardAdditions = true;
 
-      // Use helpers.formatValue() for safe value interpolation
-      const param1 = ${helpers.formatValue(parameter1)};
-      const param2 = ${parameter2 !== undefined ? parameter2 : 'null'};
+      const param = ${helpers.formatValue(input.param)};
+      // ... operations ...
 
-      // Your DEVONthink operations here...
-
-      // Always build result objects using bracket notation
       const result = {};
       result["success"] = true;
-      result["data"] = "your data here";
-
       return JSON.stringify(result);
     `);
   }
 });
 ```
 
-**Key Benefits of DevonThinkTool Base Class**:
+Then register in `src/devonthink.ts` by importing and adding to the `tools` array.
 
-1. **Built-in Helpers**: Automatic access to:
-   - `helpers.escapeString()`: Safe string escaping for JXA
-   - `helpers.formatValue()`: Automatically formats any value for JXA
-   - `helpers.wrapInTryCatch()`: Adds proper error handling
-   - `helpers.buildDatabaseLookup()`: Standard database lookup code
-   - `helpers.buildRecordLookup()`: Standard record lookup code
+**Available helpers:**
+- `helpers.escapeString(str)` - Escape strings for JXA
+- `helpers.formatValue(val)` - Format any value for JXA interpolation
+- `helpers.wrapInTryCatch(code)` - Add error handling
+- `helpers.buildDatabaseLookup(name?)` - Standard database lookup
+- `helpers.buildRecordLookup(uuid?, id?, path?, dbName?)` - Standard record lookup
 
-2. **Automatic Error Handling**: The base class handles validation and execution errors
+## JXA Interpreter Limitations (Critical)
 
-3. **Type Safety**: Full TypeScript support with inferred types
+The JXA interpreter has quirks that cause runtime errors if not followed:
 
-4. **Consistency**: Ensures all tools follow the same patterns
-
-5. **Less Boilerplate**: No need to manually create Tool objects or handle executeJxa
-
-**Example: AI Tool Pattern**
-
-See `src/tools/ai/askAiAboutDocuments.ts` for a real-world example of using the DevonThinkTool base class with complex AI interactions.
-
-### 2. Update the Main Server File
-
-Add your new tool to `src/devonthink.ts`:
-
-1. **Add the import** at the top of the file:
-
-```typescript
-import { yourToolTool } from "./tools/yourTool.js";
-```
-
-2. **Add the tool to the tools array**:
-
-```typescript
-const tools: Tool[] = [
-  isRunningTool,
-  createRecordTool,
-  // ... other existing tools
-  yourToolTool, // Add your new tool here
-];
-```
-
-### 3. Update Documentation
-
-Update this `CLAUDE.md` file to:
-
-- Add your new tool file to the Project Structure section
-- Add your tool to the Available Tools list
-- Include any special usage notes or examples
-
-### 4. Test Your Implementation
-
-1. **Build the project**: `npm run build`
-2. **Run type checking**: `npm run type-check`
-3. **Test the tool** by running the MCP server and calling your new tool
-
-### Best Practices for Tool Development
-
-1. **Follow the existing patterns** - Look at existing tools for consistent structure
-2. **Use proper error handling** - Always wrap JXA code in try-catch blocks
-3. **Validate inputs** - Use Zod schemas to validate and document input parameters
-4. **Add descriptive comments** - Document what your tool does and any special considerations
-5. **Test with DEVONthink** - Ensure your JXA code works correctly with DEVONthink
-6. **Handle edge cases** - Consider what happens when databases are closed, records don't exist, etc.
-7. **Use TypeScript types** - Define proper interfaces for your return types
-8. **Keep it focused** - Each tool should do one thing well
-
-### DEVONthink API Reference
-
-Refer to `docs/devonthink-javascript-2.md` for comprehensive documentation of available DEVONthink JXA commands and properties.
-
-## Recent Improvements
-
-### AI-Powered Tools (2025-08)
-- Added comprehensive AI integration leveraging DEVONthink's native AI capabilities
-- New `ask_ai_about_documents` tool for AI-powered document analysis and Q&A
-- New `check_ai_health` tool to verify AI service availability and configuration
-- New `create_summary_document` tool for generating AI summaries from multiple documents
-- New `get_ai_tool_documentation` tool providing comprehensive AI tool documentation
-- Introduced `DevonThinkTool` base class for simplified, standardized tool creation
-- Built-in helper functions for safe JXA script generation and common patterns
-- Supports multiple AI engines: ChatGPT, Claude, Gemini, Mistral AI, GPT4All, LM Studio, Ollama
-- Comprehensive error handling and user-friendly setup guidance
-
-### Content Update Capability (2025-07)
-- Added `update_record_content` tool to modify existing records without changing UUID
-- Supports updating markdown, text, RTF, formatted notes, and HTML documents
-- Preserves all metadata including creation date, tags, and references
-- Uses `plainText` property for text-based formats and `source` property for HTML
-
-### String Escaping and Safety
-- Added `src/utils/escapeString.ts` utility for proper JXA string escaping
-- All user inputs are now properly escaped to prevent script injection
-- Special characters in search queries, names, and paths are handled correctly
-- Added validation to reject inputs with problematic control characters
-
-### Enhanced Record Lookup
-- **ID Lookup Improvements**: Tools now use DEVONthink's direct `getRecordWithId()` method for fast, reliable ID lookups
-- **Path Lookup**: Discovered and implemented `getRecordAt()` for direct path-based lookups
-- **UUID vs ID Clarification**: All tools now clearly document when to use UUID (globally unique) vs ID+Database (database-specific)
-- **New Tool**: Added `get_record_by_identifier` for unified record lookup
-
-### Search Tool Enhancements
-- Now returns both `id` and `uuid` for all search results
-- Added multiple search scope options:
-  - `groupUuid` - Direct UUID lookup (fastest)
-  - `groupId` + `databaseName` - Direct ID lookup (fast)
-  - `groupPath` - Direct path lookup (fast)
-  - `groupName` - Search by name (fallback)
-- Improved query escaping to handle complex searches with quotes and special characters
-- Added examples of search syntax in tool description
-- Better error messages for invalid queries
-
-### Error Message Improvements
-- More specific error messages that include context (e.g., "Record with ID 12345 not found in database '1 - Documents'")
-- Validation errors now clearly state what's wrong with the input
-- Tools provide hints about alternative approaches when operations fail
-
-## Troubleshooting Common Issues
-
-### Search Query Syntax Errors
-**Problem**: Search queries with quotes or special characters fail with syntax errors
-
-**Solution**: The search tool now automatically escapes special characters. You can use:
-- Simple text: `invoice 2024`
-- Quotes for exact phrases: `"exact phrase here"`
-- Boolean operators: `travel AND (berlin OR munich)`
-
-### Record Not Found by ID
-**Problem**: `get_record_properties` or other tools can't find a record by its ID
-
-**Solution**: 
-- Always specify the database name when using record IDs
-- Use the new `get_record_by_identifier` tool for more reliable lookup
-- Prefer UUIDs over IDs when possible (UUIDs work across all databases)
-
-### Groups Not Found by Path
-**Problem**: `lookup_record` with path doesn't find groups/folders
-
-**Solution**: 
-- Use `list_group_content` to navigate the hierarchy
-- Use search to find groups by name
-- Get the UUID from search results or list operations
-
-### Searching Within Specific Groups
-**Problem**: Need to search within a specific folder/group
-
-**Solution**: Use the enhanced search tool with one of these methods:
-1. **By UUID** (fastest): `search(query: "invoice", groupUuid: "5557A251-0062-4DD9-9DA5-4CFE9DEE627B")`
-2. **By Path** (fast): `search(query: "invoice", groupPath: "/Trips/2025")`
-3. **By ID** (fast): `search(query: "invoice", groupId: 121910, databaseName: "1 - Documents")`
-4. **By Name** (slower): `search(query: "invoice", groupName: "2025")`
-
-### Moving to Database Root
-**Problem**: Can't move a record to the database root level
-
-**Solution**: 
-1. Use `get_open_databases` to get the database UUID
-2. Use the database UUID as the `destinationGroupUuid` in `move_record`
-
-## Best Practices
-
-### Record Identification
-1. **Always prefer UUID** when available - it's globally unique and doesn't require database context
-2. **When using ID**, always specify the database name for accurate results
-3. **Save both ID and UUID** from search/create operations for future reference
-
-### Error Handling
-1. Check tool responses for `success: false` before proceeding
-2. Read error messages carefully - they now include specific details about what went wrong
-3. Use the validation built into tools to catch issues early
-
-### Performance Tips
-1. Use `get_record_by_identifier` for single record lookup instead of searching
-2. When searching, use specific queries to reduce result sets
-3. Use appropriate tools for the task (e.g., `lookup_record` for exact matches, `search` for text queries)
-
-## JXA Interpreter Limitations and Best Practices
-
-### Important Discovery (2025-07)
-
-During debugging, we discovered that the JXA (JavaScript for Automation) interpreter has specific limitations when it comes to object literal syntax, particularly when used within template literals. This section documents these limitations and the best practices to avoid common errors.
-
-### Object Literal Syntax Issues
-
-**Problem**: When creating objects in JXA scripts generated via template literals, using ES6 object literal syntax can cause "ReferenceError: Can't find variable" errors.
-
-**Example of problematic code**:
-```javascript
-// This FAILS in JXA when generated via template literals
-const lookupOptions = {
-  uuid: pGroupUuid,    // JXA may interpret 'uuid' as a variable name
-  id: pGroupId,
-  path: pGroupPath
-};
-```
-
-**Solution**: Use bracket notation for object property assignment:
-```javascript
-// This WORKS reliably in JXA
-const lookupOptions = {};
-lookupOptions["uuid"] = pGroupUuid;
-lookupOptions["id"] = pGroupId;
-lookupOptions["path"] = pGroupPath;
-```
-
-### Direct Object Return Limitation
-
-**CRITICAL**: JXA cannot return object literals directly. This is a separate issue from the property assignment problem above.
-
-**Problem**: Returning object literals directly causes errors in JXA:
-```javascript
-// This FAILS in JXA
-return { record: record, method: 'uuid' };
-
-// This also FAILS
-return { success: true, data: someData };
-```
-
-**Solution**: Always build objects using bracket notation before returning:
-```javascript
-// This WORKS in JXA
-const result = {};
-result["record"] = record;
-result["method"] = "uuid";
-return result;
-
-// For simple success/error returns
-const response = {};
-response["success"] = true;
-response["data"] = someData;
-return response;
-```
-
-**Important**: This applies to ALL object returns in JXA scripts, not just those with computed property names.
-
-### String Interpolation Best Practices
-
-When building JXA scripts with template literals, follow these guidelines:
-
-1. **Avoid formatValueForJXA for object properties**:
-   ```javascript
-   // DON'T do this:
-   const options = {
-     uuid: ${formatValueForJXA(uuid)}  // Can cause issues
-   };
-   
-   // DO this instead:
-   const options = {};
-   options["uuid"] = ${uuid ? `"${escapeStringForJXA(uuid)}"` : "null"};
-   ```
-
-2. **Use intermediate variables for complex expressions**:
-   ```javascript
-   // DON'T do this:
-   error = "UUID not found: " + options.uuid;  // May fail if options.uuid is undefined
-   
-   // DO this instead:
-   const uuidValue = options.uuid || "undefined";
-   error = "UUID not found: " + uuidValue;
-   ```
-
-3. **Always use bracket notation when building objects dynamically**:
-   ```javascript
-   // Building search options
-   const searchOptions = {};
-   if (searchScope) {
-     searchOptions["in"] = searchScope;
-   }
-   if (comparison) {
-     searchOptions["comparison"] = comparison;
-   }
-   ```
-
-### Error Message Construction
-
-Be careful when constructing error messages that reference object properties:
+### Never use ES6 object literal syntax
 
 ```javascript
-// Problematic - may cause reference errors
-if (!record) {
-  error = "Record not found: " + options.name;
-}
+// FAILS in JXA
+const options = { uuid: someUuid, id: someId };
+return { success: true };
 
-// Better - use intermediate variable
-if (!record) {
-  const nameValue = options.name || "unknown";
-  error = "Record not found: " + nameValue;
-}
-```
-
-### Template Literal Variable Definition
-
-When defining variables in JXA scripts via template literals:
-
-```javascript
-// Define with proper null handling
-const pGroupUuid = ${groupUuid ? `"${escapeStringForJXA(groupUuid)}"` : "null"};
-const pGroupId = ${groupId !== undefined ? groupId : "null"};
-
-// Then use bracket notation for objects
+// WORKS in JXA
 const options = {};
-options["uuid"] = pGroupUuid;
-options["id"] = pGroupId;
+options["uuid"] = someUuid;
+options["id"] = someId;
+
+const result = {};
+result["success"] = true;
+return result;
 ```
 
-### Error Handling in JXA Scripts
+### Never use console.log
 
-**CRITICAL**: `console.log` statements in JXA scripts will cause stdio JSON-RPC errors because they output to stderr, which the MCP server interprets as an error condition.
-
-**Problem**: Using console.log for debugging or in error handlers:
-```javascript
-// This FAILS - causes MCP error even if the operation succeeds
-try {
-  const result = someOperation();
-} catch (e) {
-  console.log("[DEBUG] Error:", e.toString());  // DON'T DO THIS
-  throw e;
-}
-```
-
-**Solution**: Always return a properly formatted error object without console.log:
-```javascript
-// This WORKS - proper error handling
-try {
-  const result = someOperation();
-  // ... process result ...
-} catch (e) {
-  const errorResponse = {};
-  errorResponse["success"] = false;
-  errorResponse["error"] = e.toString();
-  return JSON.stringify(errorResponse);
-}
-```
-
-**Important Notes**:
-1. Never use `console.log` in production JXA scripts
-2. Always return valid JSON with `success: false` for errors
-3. Build error objects using bracket notation (not inline object literals)
-4. For debugging, temporarily return error details in the JSON response instead of logging
-
-### JSON.stringify and DEVONthink Objects
-
-**Problem**: DEVONthink objects (records, databases, etc.) cannot be directly JSON.stringify'd. Attempting to do so returns `undefined` or causes errors.
+Console output goes to stderr and breaks MCP's JSON-RPC communication:
 
 ```javascript
-// This FAILS - returns undefined or errors
-const record = theApp.getRecordWithUuid("some-uuid");
-console.log("Record:", JSON.stringify(record));  // Outputs: Record: undefined
+// FAILS - causes MCP error
+console.log("debug:", data);
+
+// WORKS - return debug info in response
+const result = {};
+result["debug"] = data;
+return JSON.stringify(result);
 ```
 
-**Solution**: Convert DEVONthink objects to plain JavaScript objects before stringifying:
+### DEVONthink objects can't be JSON.stringify'd directly
 
 ```javascript
-// Extract properties first
-const record = theApp.getRecordWithUuid("some-uuid");
-const recordData = {};
-recordData["id"] = record.id();
-recordData["uuid"] = record.uuid();
-recordData["name"] = record.name();
-recordData["type"] = record.type();
-// ... other properties as needed
+// FAILS
+const record = theApp.getRecordWithUuid("...");
+return JSON.stringify(record);  // Returns undefined
 
-console.log("Record:", JSON.stringify(recordData));  // Works correctly
+// WORKS - extract properties first
+const record = theApp.getRecordWithUuid("...");
+const data = {};
+data["id"] = record.id();
+data["uuid"] = record.uuid();
+data["name"] = record.name();
+return JSON.stringify(data);
 ```
 
-### Common Patterns to Avoid
-
-1. **Direct object literal with computed property names**
-2. **Complex property access in string concatenation**
-3. **Assuming ES6+ features work the same as in Node.js**
-4. **Using shorthand property syntax**
-5. **JSON.stringify on DEVONthink objects without conversion**
-6. **Returning object literals directly**
-
-### Recommended Pattern for Tool Development
-
-When creating new tools, follow this pattern for building JXA scripts:
-
-```typescript
-const script = `
-  (() => {
-    const theApp = Application("DEVONthink");
-    theApp.includeStandardAdditions = true;
-    
-    try {
-      // Define variables with proper escaping
-      const param1 = ${param1 ? `"${escapeStringForJXA(param1)}"` : "null"};
-      
-      // Build objects using bracket notation
-      const options = {};
-      options["property1"] = param1;
-      options["property2"] = "value";
-      
-      // Use intermediate variables for property access
-      const value = options.property1 || "default";
-      
-      // Perform operations...
-      
-      return JSON.stringify({ success: true });
-    } catch (error) {
-      return JSON.stringify({ 
-        success: false, 
-        error: error.toString() 
-      });
-    }
-  })();
-`;
-```
-
-This pattern ensures compatibility with the JXA interpreter and avoids common pitfalls that can cause runtime errors.
-
-## DEVONthink Path vs Filesystem Path Distinction
-
-**CRITICAL**: When working with DEVONthink paths, there are two distinct types of paths:
-
-### DEVONthink Location Paths (Correct)
-- **What it is**: Internal DEVONthink path showing location within the database hierarchy
-- **Format**: `/Inbox/My Document.md`, `/Projects/2024/Report.pdf`
-- **Where to find**: The "Path" column in DEVONthink's interface, or the `location()` property of records
-- **Usage**: This is what the `recordPath` parameter expects in tools like `get_record_properties` and `delete_record`
-
-### Filesystem Paths (Incorrect for DEVONthink tools)
-- **What it is**: Physical file system path where DEVONthink stores files
-- **Format**: `/Users/david/Databases/MyDB.dtBase2/Files.noindex/md/2/My Document.md`
-- **Why wrong**: This is an internal implementation detail that can change and is not recognized by DEVONthink's API
-
-### Tool Usage Examples
-
-**Correct usage:**
-```javascript
-// Using DEVONthink location path
-get_record_properties({ recordPath: "/Inbox/My Document.md" })
-delete_record({ recordPath: "/Projects/2024/Report.pdf" })
-```
-
-**Incorrect usage:**
-```javascript
-// DON'T use filesystem paths
-get_record_properties({ recordPath: "/Users/david/Databases/Test.dtBase2/Files.noindex/md/2/My Document.md" })
-```
-
-## DEVONthink Search Query Syntax
-
-Based on testing and user feedback, here are the correct search query patterns:
-
-### Working Date Syntax
-- **Recent dates**: `created:Yesterday`, `created:#3days`, `created:#1week`
-- **Specific dates**: `created>=2025-07-14`, `created<=2025-07-21`
-- **Combined**: `kind:document created>=2025-07-14 created<=2025-07-21`
-
-### Working Content Filters
-- **Kind filters**: `kind:pdf`, `kind:group`, `kind:markdown`, `kind:!group` (exclude groups)
-- **Name searches**: `name:foo kind:pdf`, `name:~thailand` (contains thailand)
-- **Combined filters**: `kind:pdf created:#3days name:invoice`
-
-### Non-Working Patterns (Avoid)
-- **ISO date ranges**: `created:2024-01-01..2024-12-31` (doesn't work)
-- **Wildcard dates**: `created:2024-*` (unreliable)
-
-### Recommended Query Patterns
-```javascript
-// Recent PDFs containing "invoice"
-search({ query: "kind:pdf created:#3days name:~invoice" })
-
-// Documents from specific date range
-search({ query: "kind:document created>=2025-07-14 created<=2025-07-21" })
-
-// Everything except groups, created yesterday
-search({ query: "kind:!group created:Yesterday" })
-
-// PDFs with specific name
-search({ query: "name:foo kind:pdf" })
-```
-
-## Tool Parameter Best Practices
+## DEVONthink API Patterns
 
 ### Record Identification Priority
-1. **UUID** (most reliable): Works across all databases, globally unique
-2. **ID + Database**: Fast and reliable within a specific database
-3. **DEVONthink Path**: Internal location path (NOT filesystem path)
+1. **UUID** (best) - Globally unique, works across all databases
+2. **ID + Database name** - Fast within a specific database
+3. **DEVONthink path** - Internal path like `/Inbox/Doc.md` (NOT filesystem path)
 
-### Deprecated Parameters
-- **recordName**: Removed from `get_record_properties` and `delete_record` due to ambiguity
-- **groupName**: Removed from `search` due to ambiguity and unreliable matching
+### Search Query Syntax
 
-### Error Prevention
-- Always validate that paths are DEVONthink location paths, not filesystem paths
-- Use proper date syntax for search queries
-- Prefer UUID or ID+Database over path-based lookups when possible
+```javascript
+// Date filters
+"created:Yesterday"
+"created:#3days"
+"created>=2025-07-14 created<=2025-07-21"
+
+// Kind filters
+"kind:pdf"
+"kind:markdown"
+"kind:!group"  // exclude groups
+
+// Name searches
+"name:foo"
+"name:~thailand"  // contains
+
+// Combined
+"kind:pdf created:#3days name:~invoice"
+```
+
+**Non-working patterns:** `created:2024-01-01..2024-12-31`, `created:2024-*`
+
+### Path Types (Critical Distinction)
+
+**DEVONthink location path (correct):** `/Inbox/My Document.md`
+- Found in "Path" column in DEVONthink or `location()` property
+
+**Filesystem path (wrong):** `/Users/user/Databases/MyDB.dtBase2/Files.noindex/...`
+- Internal storage detail, not recognized by DEVONthink API
+
+## Reference
+
+- DEVONthink JXA API: `docs/devonthink-javascript-2.md`
+- Current tools: See imports in `src/devonthink.ts`
